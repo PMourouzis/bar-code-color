@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8">
+  <title>Προσομοίωση Υποπίξελ Οθόνης</title>
+  <style>
+    body {
+      background-color: #111;
+      color: #fff;
+      text-align: center;
+      font-family: sans-serif;
+    }
+    canvas {
+      border: 1px solid #444;
+      margin: 10px 0;
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+<body>
+  <h2>Φόρτωση Εικόνας & Προσομοίωση Subpixels</h2>
+  <input type="file" id="upload" accept="image/*">
+  <p>Κάνε κλικ σε ένα σημείο της εικόνας για να δεις τα subpixels</p>
+
+  <canvas id="mainCanvas" width="600" height="400"></canvas>
+  <h3>Zoom σε Pixels με Προσομοίωση RGB Subpixels</h3>
+  <canvas id="zoomCanvas" width="300" height="300"></canvas>
+
+  <script>
+    const upload = document.getElementById('upload');
+    const mainCanvas = document.getElementById('mainCanvas');
+    const zoomCanvas = document.getElementById('zoomCanvas');
+    const ctx = mainCanvas.getContext('2d');
+    const zoomCtx = zoomCanvas.getContext('2d');
+
+    const ZOOM_SIZE = 10; // πόσα pixels να ζουμάρουμε (π.χ. 10x10)
+    const SUBPIXEL_WIDTH = 6; // πλάτος υποπίξελ
+    const SUBPIXEL_HEIGHT = 16; // ύψος υποπίξελ
+    const GAP = 1; // απόσταση μεταξύ των pixels
+
+    let img = new Image();
+
+    upload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    img.onload = () => {
+      mainCanvas.width = img.width;
+      mainCanvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+    };
+
+    mainCanvas.addEventListener('click', (e) => {
+      const rect = mainCanvas.getBoundingClientRect();
+      const x = Math.floor(e.clientX - rect.left);
+      const y = Math.floor(e.clientY - rect.top);
+
+      const imgData = ctx.getImageData(x, y, ZOOM_SIZE, ZOOM_SIZE);
+      const data = imgData.data;
+
+      const pixelWidth = SUBPIXEL_WIDTH * 3 + GAP; // R, G, B + gap
+      const pixelHeight = SUBPIXEL_HEIGHT + GAP;
+      zoomCanvas.width = pixelWidth * ZOOM_SIZE;
+      zoomCanvas.height = pixelHeight * ZOOM_SIZE;
+
+      zoomCtx.fillStyle = 'black';
+      zoomCtx.fillRect(0, 0, zoomCanvas.width, zoomCanvas.height);
+
+      for (let py = 0; py < ZOOM_SIZE; py++) {
+        for (let px = 0; px < ZOOM_SIZE; px++) {
+          const i = (py * ZOOM_SIZE + px) * 4;
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+
+          const baseX = px * pixelWidth;
+          const baseY = py * pixelHeight;
+
+          // Σχεδίαση των subpixels (R, G, B)
+          zoomCtx.fillStyle = `rgb(${r},0,0)`;
+          zoomCtx.fillRect(baseX, baseY, SUBPIXEL_WIDTH, SUBPIXEL_HEIGHT);
+
+          zoomCtx.fillStyle = `rgb(0,${g},0)`;
+          zoomCtx.fillRect(baseX + SUBPIXEL_WIDTH, baseY, SUBPIXEL_WIDTH, SUBPIXEL_HEIGHT);
+
+          zoomCtx.fillStyle = `rgb(0,0,${b})`;
+          zoomCtx.fillRect(baseX + SUBPIXEL_WIDTH * 2, baseY, SUBPIXEL_WIDTH, SUBPIXEL_HEIGHT);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
